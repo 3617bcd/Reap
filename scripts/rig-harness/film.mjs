@@ -1,0 +1,15 @@
+import { chromium } from '/home/claude/w/rea-premiere/node_modules/playwright/index.mjs';
+import fs from 'node:fs';
+import { execSync } from 'node:child_process';
+const [,, out, specJson, n = '48', w = '640', h = '480', follow = '1'] = process.argv;
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage();
+p.on('pageerror', (e) => console.log('[err]', e.message));
+await p.goto('file:///home/claude/harness/index.html');
+const t0 = Date.now();
+const urls = await p.evaluate(([s, n, w, h, fo]) => fo === 'scene' ? window.renderScene(JSON.parse(s), +n, +w, +h) : window.renderSeq(JSON.parse(s), +n, +w, +h, '#e8dcc4', fo === '1'), [specJson, n, w, h, follow]);
+console.log('ms', Date.now() - t0, 'frames', urls.length);
+fs.rmSync('/tmp/fr', { recursive: true, force: true }); fs.mkdirSync('/tmp/fr');
+urls.forEach((u, i) => fs.writeFileSync(`/tmp/fr/${String(i).padStart(4, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64')));
+execSync(`ffmpeg -loglevel error -y -framerate 24 -i /tmp/fr/%04d.jpg -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p ${out}`);
+await b.close();

@@ -1,0 +1,13 @@
+import { chromium } from '/home/claude/w/rea-premiere/node_modules/playwright/index.mjs';
+import fs from 'node:fs';
+const [,, out, specJson, framesJson, w = '420', h = '700'] = process.argv;
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage();
+p.on('console', (m) => console.log('[page]', m.text()));
+p.on('pageerror', (e) => console.log('[err]', e.message));
+await p.goto('file:///home/claude/harness/index.html');
+const t0 = Date.now();
+const url = await p.evaluate(([s, f, w, h]) => window.renderStill(JSON.parse(s), JSON.parse(f), +w, +h), [specJson, framesJson, w, h]);
+console.log('ms', Date.now() - t0);
+fs.writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
+await b.close();
